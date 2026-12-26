@@ -1,3 +1,21 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getDatabase, ref, onValue, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+const app = initializeApp({
+  apiKey: "AIzaSyD3lAluGaI60pvu7qNYYSNtslLrxu8Dx8s",
+  authDomain: "ledmatrix-d5989.firebaseapp.com",
+  databaseURL: "https://ledmatrix-d5989-default-rtdb.firebaseio.com",
+  projectId: "ledmatrix-d5989",
+  appId: "1:750671955632:web:ff32823bc6f6545533dd75",
+});
+const auth = getAuth(app);
+const db = getDatabase(app);
+let userId = null;
+
+
+
+
+
 const paletteColors = [
   "#000000", "#808080", "#800000", "#808000",
   "#008000", "#008080", "#000080", "#800080",
@@ -10,8 +28,13 @@ const palette = document.getElementById("grid");
 const primary = document.getElementById("primary");
 
 let selected = "#000000";
-
 primary.style.backgroundColor = selected;
+
+function selectColor(color) {
+  selected = color;
+  primary.style.backgroundColor = color;
+  refresh();
+}
 
 for (let index = 0; index < paletteColors.length; index++) {
   const color = paletteColors[index];
@@ -22,35 +45,83 @@ for (let index = 0; index < paletteColors.length; index++) {
   swatch.style.backgroundColor = color;
 
   swatch.addEventListener("click", function () {
-    selected = color;
-    primary.style.backgroundColor = color;
+    selectColor(color);
   });
 
   palette.appendChild(swatch);
 }
 
-// ----------------------------
+
+
+
+
 
 const userpaint = document.getElementById("userpaint");
 const ctx = userpaint.getContext("2d");
 
-let pendingSquare = null;
-
 userpaint.width = 146;
 userpaint.height = 146;
-const canvasW = userpaint.width;
-const canvasH = userpaint.height;
 
 const s = 8;
 const sqsize = userpaint.width / s;
 
+let pendingSquare = null;
+let savedgrid = {};
+
+
+
+
+function drawAt(y, x, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x * sqsize, y * sqsize, sqsize, sqsize);
+}
+
+
+/*
+function refresh() {
+  ctx.clearRect(0, 0, userpaint.width, userpaint.height);
+
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      drawAt(y, x, colorgrid[y][x]);
+    }
+  }
+
+  if (pendingSquare !== null) {
+    drawAt(pendingSquare.y, pendingSquare.x, selected);
+  }
+}*/
+
+function refresh() {
+  const startOfToday = new Date().setUTCHours(0, 0, 0, 0);
+
+  ctx.clearRect(0, 0, userpaint.width, userpaint.height);
+
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      const cellName = "c" + (y * s + x);
+      const savedCell = savedgrid[cellName];
+
+      let color = "#FFFFFF";
+      if (savedCell !== undefined && savedCell.at >= startOfToday) {
+        color = savedCell.color;
+      }
+
+      drawAt(y, x, color);
+    }
+  }
+
+  // keep our preview
+  if (pendingSquare) {
+    drawAt(pendingSquare.y, pendingSquare.x, selected);
+  }
+}
+
 const cooldownLength = 10 * 60 * 1000;
 let cooldownEnd = 0;
 
-let colorgrid = Array.from({ length: 8 }, () => Array(8).fill("#000000"));
-
-function resetCountdown() {
-  cooldownEnd = Date.now() + cooldownLength;
+function resetCountdown(timePlaced) {
+  cooldownEnd = timePlaced + cooldownLength;
 }
 
 function tick() {
@@ -73,46 +144,63 @@ setInterval(tick, 250);
 
 
 
-function addToGrid(y, x, color) {
-  colorgrid[y][x] = color;
+function loadCanvas(snapshot) {
+  savedgrid = snapshot.val() || {};
+  refresh();
 }
 
-function drawAt(y, x, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x * sqsize, y * sqsize, sqsize, sqsize);
-}
-
-function refresh() {
-  ctx.clearRect(0, 0, userpaint.width, userpaint.height);
-  for (let y = 0; y < s; y++) {
-    for (let x = 0; x < s; x++) {
-      drawAt(y, x, colorgrid[y][x]);
-    }
+function loadCooldown(snapshot) {
+  if (snapshot.exists()) {
+    resetCountdown(snapshot.val());
+  } else {
+    cooldownEnd = 0;
   }
 }
+
+function afterSignIn(result) {
+  userId = result.user.uid;
+  onValue(ref(db, "cooldowns/" + userId + "/time"), loadCooldown);
+}
+
+onValue(ref(db, "canvas/cells"), loadCanvas);
+signInAnonymously(auth).then(afterSignIn);
+
 
 function clickToCoordinates(event) {
   const rect = userpaint.getBoundingClientRect();
-  const x = Math.floor((event.clientX - rect.left) / sqsize);
-  const y = Math.floor((event.clientY - rect.top) / sqsize);
+  const x = Math.floor(((event.clientX - rect.left) / rect.width) * s);
+  const y = Math.floor(((event.clientY - rect.top) / rect.height) * s);
   return { y, x };
 }
 
-userpaint.addEventListener("click", (event) => {
-  const { y, x } = clickToCoordinates(event);
-
-  pendingSquare = { y, x };
-
+function chooseSquare(event) {
+  pendingSquare = clickToCoordinates(event);
   refresh();
-  drawAt(y, x, selected);
-});
+}
 
-document.getElementById("place").addEventListener("click", () => {
+function placeSquare() {
+  const signedIn = userId !== null;
+  const cooledDown = Date.now() >= cooldownEnd;
+  const squareChosen = pendingSquare !== null;
 
-  if (Date.now() >= cooldownEnd && pendingSquare !== null) {
-    addToGrid(pendingSquare.y, pendingSquare.x, selected);
-    pendingSquare = null;
-    refresh();
-    resetCountdown();
+  if (!signedIn || !cooledDown || !squareChosen) {
+    return;
   }
-});
+
+  const cellName = "c" + (pendingSquare.y * s + pendingSquare.x);
+
+  // both of these are saved together, or not at all
+  const changes = {};
+  changes["canvas/cells/" + cellName] = { color: selected, at: serverTimestamp() };
+  changes["cooldowns/" + userId] = { cell: cellName, time: serverTimestamp() };
+
+  pendingSquare = null;
+  update(ref(db), changes);
+}
+
+userpaint.addEventListener("click", chooseSquare);
+document.getElementById("place").addEventListener("click", placeSquare);
+
+refresh();
+
+setInterval(refresh, 60 * 1000);

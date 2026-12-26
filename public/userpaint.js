@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getDatabase, ref, onValue, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { getDatabase, ref, onValue, update, serverTimestamp, push, set, onDisconnect } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 const app = initializeApp({
   apiKey: "AIzaSyD3lAluGaI60pvu7qNYYSNtslLrxu8Dx8s",
   authDomain: "ledmatrix-d5989.firebaseapp.com",
@@ -8,6 +8,7 @@ const app = initializeApp({
   projectId: "ledmatrix-d5989",
   appId: "1:750671955632:web:ff32823bc6f6545533dd75",
 });
+
 const auth = getAuth(app);
 const db = getDatabase(app);
 let userId = null;
@@ -160,6 +161,9 @@ function loadCooldown(snapshot) {
 function afterSignIn(result) {
   userId = result.user.uid;
   onValue(ref(db, "cooldowns/" + userId + "/time"), loadCooldown);
+
+  onValue(ref(db, ".info/connected"), markMeOnline);
+  onValue(ref(db, "presence"), showUsersOnline);
 }
 
 onValue(ref(db, "canvas/cells"), loadCanvas);
@@ -204,3 +208,27 @@ document.getElementById("place").addEventListener("click", placeSquare);
 refresh();
 
 setInterval(refresh, 60 * 1000);
+
+
+
+
+
+
+
+function markMeOnline(snapshot) {
+  const isConnected = snapshot.val() === true;
+
+  if (isConnected) {
+    const myConnection = push(ref(db, "presence/" + userId));
+
+    // tell Firebase what to do when we leave, then say we're here
+    onDisconnect(myConnection).remove();
+    set(myConnection, true);
+  }
+}
+
+function showUsersOnline(snapshot) {
+  const userCount = snapshot.size;
+  const usersText = document.getElementById("users-online");
+  usersText.textContent = userCount;
+}

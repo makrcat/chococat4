@@ -44,7 +44,34 @@ const canvasH = userpaint.height;
 const s = 8;
 const sqsize = userpaint.width / s;
 
+const cooldownLength = 10 * 60 * 1000;
+let cooldownEnd = 0;
+
 let colorgrid = Array.from({ length: 8 }, () => Array(8).fill("#000000"));
+
+function resetCountdown() {
+  cooldownEnd = Date.now() + cooldownLength;
+}
+
+function tick() {
+  const timeLeft = Math.max(0, cooldownEnd - Date.now());
+  const totalSeconds = Math.ceil(timeLeft / 1000);
+
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  document.getElementById("countdown-text").textContent =
+    minutes + ":" + String(seconds).padStart(2, "0");
+
+  document.getElementById("countdown-bar").style.width =
+    (timeLeft / cooldownLength) * 100 + "%";
+}
+
+setInterval(tick, 250);
+
+
+
+
 
 function addToGrid(y, x, color) {
   colorgrid[y][x] = color;
@@ -52,7 +79,7 @@ function addToGrid(y, x, color) {
 
 function drawAt(y, x, color) {
   ctx.fillStyle = color;
-  ctx.fillRect(x * sqsize, y * sqsize, sqsize, sqsize); 
+  ctx.fillRect(x * sqsize, y * sqsize, sqsize, sqsize);
 }
 
 function refresh() {
@@ -81,9 +108,11 @@ userpaint.addEventListener("click", (event) => {
 });
 
 document.getElementById("place").addEventListener("click", () => {
-  if (pendingSquare !== null) {
+
+  if (Date.now() >= cooldownEnd && pendingSquare !== null) {
     addToGrid(pendingSquare.y, pendingSquare.x, selected);
     pendingSquare = null;
     refresh();
+    resetCountdown();
   }
 });

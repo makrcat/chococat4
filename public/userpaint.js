@@ -28,7 +28,7 @@ const paletteColors = [
 const palette = document.getElementById("grid");
 const primary = document.getElementById("primary");
 
-let selected = "#000000";
+let selected = "#ffffff";
 primary.style.backgroundColor = selected;
 
 function selectColor(color) {
@@ -103,7 +103,7 @@ function refresh() {
       const cellName = "c" + (y * s + x);
       const savedCell = savedgrid[cellName];
 
-      let color = "#FFFFFF";
+      let color = "#000000";
       if (savedCell !== undefined && savedCell.at >= startOfToday) {
         color = savedCell.color;
       }
@@ -137,6 +137,10 @@ function tick() {
 
   document.getElementById("countdown-bar").style.width =
     (timeLeft / cooldownLength) * 100 + "%";
+
+
+
+  showResetTime();
 }
 
 setInterval(tick, 250);
@@ -156,6 +160,19 @@ function loadCooldown(snapshot) {
   } else {
     cooldownEnd = 0;
   }
+}
+
+function showResetTime() {
+  const day = 24 * 60 * 60 * 1000;
+  const nextReset = new Date().setUTCHours(0, 0, 0, 0) + day;
+  
+  const totalMinutes = Math.ceil((nextReset - Date.now()) / (60 * 1000));
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  document.getElementById("reset-text").textContent =
+   hours + " hours " + minutes + " minutes";
 }
 
 function afterSignIn(result) {

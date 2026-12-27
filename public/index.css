@@ -10,7 +10,7 @@
   --secondary-lightpink: #FFF4F8;
   --dark-shadow: rgba(0, 0, 0, 0.25);
   --translucent: rgba(247, 247, 247, 0.75);
-  --white: #FBFDFD;
+  --white: #FFFFFF;
 }
 
 .bold {
@@ -273,9 +273,9 @@ a.p:hover {
 
 .ccc {
   margin-top: 10px;
-  display: flex;
   gap: 8px;
-  align-items: flex-start
+  display: flex;
+  justify-content: center;
 }
 
 .poll {
@@ -296,6 +296,7 @@ a.p:hover {
   display: flex;
   flex-direction: column;
   margin-bottom: 20px;
+  line-height: 120%;
 }
 
 .sitewide {
@@ -526,6 +527,10 @@ a.p:hover {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.date {
+  color: gray;
 }
 
 .courier {
